@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SUBWAY RUSH PRO</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600;700&display=swap');
+        
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: #000; 
+            font-family: 'Rajdhani', sans-serif;
+        }
+        canvas { 
+            display: block; 
+            touch-action: none; 
+        }
+        #game-ui {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .ui-element {
+            pointer-events: auto;
+        }
+        .neon-text {
+            text-shadow: 0 0 10px #00f7ff, 0 0 20px #00f7ff, 0 0 30px #00f7ff;
+        }
+        .neon-border {
+            box-shadow: 0 0 15px #00f7ff, inset 0 0 15px #00f7ff;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.7; }
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-2px); }
+            20%, 40%, 60%, 80% { transform: translateX(2px); }
+        }
+        @keyframes speedLines {
+            0% { transform: translateX(-100%); }
+            100% { transform: translateX(100%); }
+        }
+        .pulse { animation: pulse 2s infinite; }
+        .shake { animation: shake 0.5s ease-in-out; }
+        
+        /* Speed Lines Effect */
+        #speed-lines {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 1;
+            opacity: 0;
+        }
+        .speed-line {
+            position: absolute;
+            width: 2px;
+            height: 100px;
+            background: linear-gradient(to bottom, transparent, #00f7ff, transparent);
+            opacity: 0;
+        }
+        
+        /* Particle Effects */
+        .particle {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <!-- Speed Lines Effect -->
+    <div id="speed-lines"></div>
+    
+    <!-- Game UI -->
+    <div id="game-ui">
+        <!-- HUD -->
+        <div id="hud" style="display: none;" class="absolute top-0 left-0 right-0 p-6">
+            <div class="flex justify-between items-center">
+                <div class="flex items-center space-x-4">
+                    <!-- Score -->
+                    <div class="bg-black/60 backdrop-blur-xl px-6 py-3 rounded-xl border border-cyan-500/30 neon-border">
+                        <div class="text-cyan-300 font-bold text-xl font-['Orbitron']">
+                            SCORE: <span id="score" class="text-white neon-text">000000</span>
+                        </div>
+                    </div>
+                    
+                    <!-- Coins -->
+                    <div class="bg-black/60 backdrop-blur-xl px-6 py-3 rounded-xl border border-yellow-500/30">
+                        <div class="flex items-center space-x-2">
+                            <div class="text-yellow-300 font-bold text-xl font-['Orbitron']">
+                                <span id="coins" class="neon-text">0</span>
+                            </div>
+                            <div class="w-6 h-6 rounded-full bg-gradient-to-br from-yellow-400 to-orange-500"></div>
+                        </div>
+                    </div>
+                    
+                    <!-- Speed Meter -->
+                    <div class="bg-black/60 backdrop-blur-xl px-6 py-3 rounded-xl border border-red-500/30">
+                        <div class="flex items-center space-x-2">
+                            <div class="text-red-300 font-bold text-xl font-['Orbitron']">
+                                SPEED: <span id="speed" class="text-white">1.0x</span>
+                            </div>
+                            <div class="w-2 h-6 bg-red-500 pulse" id="speed-indicator"></div>
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Health -->
+                <div class="bg-black/60 backdrop-blur-xl px-6 py-3 rounded-xl border border-green-500/30">
+                    <div class="flex items-center space-x-3">
+                        <div class="text-green-300 font-bold text-lg">HEALTH</div>
+                        <div class="flex space-x-1" id="health-container">
+                            <div class="w-8 h-8 bg-green-500 rounded-full pulse"></div>
+                            <div class="w-8 h-8 bg-green-500 rounded-full pulse"></div>
+                            <div class="w-8 h-8 bg-green-500 rounded-full pulse"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Combo Meter -->
+            <div id="combo-meter" style="display: none;" class="absolute top-24 left-1/2 transform -translate-x-1/2 bg-black/60 backdrop-blur-xl px-8 py-3 rounded-xl border border-purple-500/30">
+                <div class="text-purple-300 font-bold text-2xl font-['Orbitron']">
+                    COMBO x<span id="combo">1</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Start Menu -->
+        <div id="menu" class="absolute inset-0 flex items-center justify-center bg-gradient-to-br from-black via-gray-900 to-blue-900/50">
+            <div class="relative bg-black/70 backdrop-blur-3xl p-12 rounded-3xl border border-cyan-500/30 text-center ui-element max-w-2xl neon-border">
+                <!-- Animated Background -->
+                <div class="absolute inset-0 rounded-3xl overflow-hidden">
+                    <div class="absolute w-full h-full bg-gradient-to-br from-transparent via-cyan-500/10 to-transparent animate-pulse"></div>
+                </div>
+                
+                <h1 class="text-8xl font-black mb-4 bg-gradient-to-r from-cyan-400 via-blue-400 to-purple-400 bg-clip-text text-transparent font-['Orbitron'] relative z-10">
+                    SUBWAY<br>RUSH PRO
+                </h1>
+                <p class="text-gray-300 text-xl mb-8 px-4 leading-relaxed relative z-10">
+                    Extreme Speed • Dynamic Challenges • Professional Gameplay
+                </p>
+                
+                <div class="grid grid-cols-3 gap-4 mb-10 relative z-10">
+                    <div class="bg-black/50 p-4 rounded-xl border border-cyan-500/20">
+                        <div class="text-cyan-400 font-bold mb-2 text-lg">LIGHTNING SPEED</div>
+                        <div class="text-gray-300 text-sm">Trains accelerate dynamically</div>
+                    </div>
+                    <div class="bg-black/50 p-4 rounded-xl border border-purple-500/20">
+                        <div class="text-purple-400 font-bold mb-2 text-lg">COMBO SYSTEM</div>
+                        <div class="text-gray-300 text-sm">Chain actions for bonuses</div>
+                    </div>
+                    <div class="bg-black/50 p-4 rounded-xl border border-red-500/20">
+                        <div class="text-red-400 font-bold mb-2 text-lg">ULTRA REALISM</div>
+                        <div class="text-gray-300 text-sm">Dynamic camera & effects</div>
+                    </div>
+                </div>
+
+                <button id="start-btn" class="relative z-10 w-full bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 py-5 px-8 rounded-xl font-bold text-2xl transition-all active:scale-95 pulse">
+                    🚀 LAUNCH GAME
+                </button>
+                
+                <div class="mt-8 text-gray-400 text-sm space-y-2 relative z-10">
+                    <div class="flex justify-center space-x-8">
+                        <div class="flex items-center space-x-2">
+                            <span class="text-cyan-400">← →</span>
+                            <span>LANE CHANGE</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-cyan-400">SPACE</span>
+                            <span>SUPER JUMP</span>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <span class="text-cyan-400">SHIFT</span>
+                            <span>SPEED BOOST</span>
+                        </div>
+                    </div>
+                    <div class="mt-4 text-xs text-cyan-300/70">Pro Tip: Collect 5 coins in a row for COMBO bonus!</div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Game Over -->
+        <div id="gameover" style="display: none;" class="absolute inset-0 flex items-center justify-center bg-black/90">
+            <div class="relative bg-black/80 backdrop-blur-3xl p-12 rounded-3xl border border-red-500/30 text-center ui-element max-w-2xl">
+                <h2 class="text-7xl font-black mb-6 text-red-500 font-['Orbitron'] shake">GAME OVER</h2>
+                <div class="space-y-4 mb-10">
+                    <div class="text-white text-3xl">Final Score: <span id="final-score" class="font-bold text-cyan-400 neon-text">0</span></div>
+                    <div class="text-white text-2xl">Coins Collected: <span id="final-coins" class="font-bold text-yellow-400">0</span></div>
+                    <div class="text-white text-2xl">Max Combo: <span id="final-combo" class="font-bold text-purple-400">x1</span></div>
+                    <div class="text-white text-2xl">Top Speed: <span id="final-speed" class="font-bold text-red-400">1.0x</span></div>
+                </div>
+                <div class="space-y-4">
+                    <button id="retry-btn" class="w-full bg-gradient-to-r from-red-600 to-orange-600 hover:from-red-500 hover:to-orange-500 py-4 px-8 rounded-xl font-bold text-xl transition-all active:scale-95">
+                        🔥 RETRY IMMEDIATELY
+                    </button>
+                    <button id="menu-btn" class="w-full bg-gray-800 hover:bg-gray-700 py-4 px-8 rounded-xl font-bold text-xl transition-all active:scale-95">
+                        MENU
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Mobile Controls -->
+        <div id="mobile-controls" style="display: none;" class="absolute bottom-8 left-0 right-0 p-6 pointer-events-auto">
+            <div class="flex justify-between items-center">
+                <div class="flex space-x-8">
+                    <button id="left-btn" class="bg-black/60 backdrop-blur-xl hover:bg-cyan-500/30 p-6 rounded-full border border-cyan-500/30 transition-all active:scale-95">
+                        <div class="text-3xl font-bold text-cyan-300">←</div>
+                    </button>
+                    <button id="right-btn" class="bg-black/60 backdrop-blur-xl hover:bg-cyan-500/30 p-6 rounded-full border border-cyan-500/30 transition-all active:scale-95">
+                        <div class="text-3xl font-bold text-cyan-300">→</div>
+                    </button>
+                </div>
+                <div class="flex space-x-8">
+                    <button id="jump-btn" class="bg-black/60 backdrop-blur-xl hover:bg-blue-500/30 p-6 rounded-full border border-blue-500/30 transition-all active:scale-95">
+                        <div class="text-3xl font-bold text-blue-300">↑</div>
+                    </button>
+                    <button id="boost-btn" class="bg-black/60 backdrop-blur-xl hover:bg-red-500/30 p-6 rounded-full border border-red-500/30 transition-all active:scale-95">
+                        <div class="text-2xl font-bold text-red-300">⚡</div>
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Notification -->
+        <div id="notification" style="display: none;" class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-black/80 backdrop-blur-xl px-8 py-4 rounded-xl border border-cyan-500/30">
+            <div id="notification-text" class="text-cyan-300 font-bold text-xl"></div>
+        </div>
+    </div>
+
+    <!-- Three.js -->
+    <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script>
+        // Wait for page to load
+        window.addEventListener('DOMContentLoaded', function() {
+            // Enhanced Game State
+            const gameState = {
+                current: 'menu',
+                score: 0,
+                coins: 0,
+                baseSpeed: 0.25,
+                currentSpeed: 0.25,
+                speedMultiplier: 1.0,
+                playerLane: 0,
+                health: 3,
+                isJumping: false,
+                isSliding: false,
+                jumpVelocity: 0,
+                slideTimer: 0,
+                isBoosting: false,
+                boostTimer: 0,
+                obstacles: [],
+                coinObjects: [],
+                particleEffects: [],
+                collectedCoins: 0,
+                combo: 1,
+                comboTime: 0,
+                streak: 0,
+                shakeIntensity: 0,
+                cameraShake: 0,
+                gameTime: 0,
+                spawnInterval: 1500,
+                difficulty: 1
+            };
+
+            // Setup Three.js with enhanced settings
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x000011, 0.008);
+            
+            const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+            const cameraBasePosition = new THREE.Vector3(0, 4, 8);
+            camera.position.copy(cameraBasePosition);
+            
+            const renderer = new THREE.WebGLRenderer({ 
+                antialias: true, 
+                alpha: true,
+                powerPreference: "high-performance"
+            });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            document.body.appendChild(renderer.domElement);
+
+            // Advanced Lighting
+            const ambientLight = new THREE.AmbientLight(0x4444ff, 0.3);
+            scene.add(ambientLight);
+            
+            const directionalLight = new THREE.DirectionalLight(0xffffff, 1.5);
+            directionalLight.position.set(5, 20, -10);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.width = 2048;
+            directionalLight.shadow.mapSize.height = 2048;
+            scene.add(directionalLight);
+            
+            // Neon Tunnel Lights
+            const tunnelLights = [];
+            for (let i = 0; i < 20; i++) {
+                const light = new THREE.PointLight(0x00f7ff, 2, 10);
+                light.position.set(Math.sin(i) * 8, 2, -i * 20 - 50);
+                scene.add(light);
+                tunnelLights.push(light);
+            }
+
+            // Create Dynamic Tunnel with Neon Effects
+            const tunnelGeometry = new THREE.CylinderGeometry(12, 12, 2000, 32, 1, true);
+            const tunnelMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x111122,
+                side: THREE.BackSide,
+                metalness: 0.8,
+                roughness: 0.2,
+                emissive: 0x000044
+            });
+            const tunnel = new THREE.Mesh(tunnelGeometry, tunnelMaterial);
+            tunnel.position.z = -1000;
+            tunnel.receiveShadow = true;
+            scene.add(tunnel);
+
+            // Neon Rings inside tunnel
+            for (let i = 0; i < 100; i++) {
+                const ringGeometry = new THREE.TorusGeometry(11.5, 0.2, 8, 32);
+                const ringMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00f7ff,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+                ring.position.z = -i * 20 - 50;
+                ring.rotation.x = Math.PI / 2;
+                scene.add(ring);
+            }
+
+            // Track with moving textures
+            const trackGeometry = new THREE.BoxGeometry(12, 0.5, 2000);
+            const trackMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x222233,
+                metalness: 0.9,
+                roughness: 0.1
+            });
+            const track = new THREE.Mesh(trackGeometry, trackMaterial);
+            track.position.set(0, -1, -1000);
+            track.receiveShadow = true;
+            scene.add(track);
+
+            // Moving track lines
+            const linesGroup = new THREE.Group();
+            for (let i = 0; i < 3; i++) {
+                const lineGeometry = new THREE.BoxGeometry(0.3, 0.1, 2000);
+                const lineMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0x00f7ff,
+                    emissive: 0x00f7ff,
+                    emissiveIntensity: 2
+                });
+                const line = new THREE.Mesh(lineGeometry, lineMaterial);
+                line.position.x = (i - 1) * 4;
+                line.position.y = -0.7;
+                linesGroup.add(line);
+            }
+            scene.add(linesGroup);
+
+            // Professional Player Character with Animations
+            const player = new THREE.Group();
+            
+            // Body with better proportions
+            const bodyGeometry = new THREE.CapsuleGeometry(0.4, 1.2, 8, 16);
+            const bodyMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0x2255ff,
+                metalness: 0.5,
+                roughness: 0.3
+            });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            body.position.y = 1.2;
+            body.castShadow = true;
+            player.add(body);
+
+            // Animated legs
+            const legGeometry = new THREE.CapsuleGeometry(0.15, 0.8, 8, 16);
+            const legMaterial = new THREE.MeshStandardMaterial({ color: 0x333344 });
+            
+            const leftLeg = new THREE.Mesh(legGeometry, legMaterial);
+            leftLeg.position.set(-0.25, 0.4, 0);
+            leftLeg.castShadow = true;
+            player.add(leftLeg);
+            
+            const rightLeg = new THREE.Mesh(legGeometry, legMaterial);
+            rightLeg.position.set(0.25, 0.4, 0);
+            rightLeg.castShadow = true;
+            player.add(rightLeg);
+
+            // Animated arms
+            const armGeometry = new THREE.CapsuleGeometry(0.12, 0.7, 8, 16);
+            const armMaterial = new THREE.MeshStandardMaterial({ color: 0x2255ff });
+            
+            const leftArm = new THREE.Mesh(armGeometry, armMaterial);
+            leftArm.position.set(-0.5, 1.2, 0);
+            leftArm.castShadow = true;
+            player.add(leftArm);
+            
+            const rightArm = new THREE.Mesh(armGeometry, armMaterial);
+            rightArm.position.set(0.5, 1.2, 0);
+            rightArm.castShadow = true;
+            player.add(rightArm);
+
+            // Head with helmet effect
+            const headGeometry = new THREE.SphereGeometry(0.35, 24, 24);
+            const headMaterial = new THREE.MeshStandardMaterial({ 
+                color: 0xffcc99,
+                metalness: 0.3,
+                roughness: 0.4
+            });
+            const head = new THREE.Mesh(headGeometry, headMaterial);
+            head.position.y = 2.3;
+            head.castShadow = true;
+            player.add(head);
+
+            // Helmet visor
+            const visorGeometry = new THREE.SphereGeometry(0.36, 24, 24, 0, Math.PI * 2, 0, Math.PI / 3);
+            const visorMaterial = new THREE.MeshBasicMaterial({ 
+                color: 0x00f7ff,
+                transparent: true,
+                opacity: 0.3
+            });
+            const visor = new THREE.Mesh(visorGeometry, visorMaterial);
+            visor.position.y = 2.3;
+            visor.rotation.x = Math.PI / 6;
+            player.add(visor);
+
+            player.position.y = 0;
+            scene.add(player);
+
+            // Create Professional Train with Dynamic Effects
+            function createDynamicTrain(lane) {
+                const train = new THREE.Group();
+                
+                // Main body with metallic finish
+                const bodyGeometry = new THREE.BoxGeometry(3, 3.5, 12);
+                const bodyMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x222233,
+                    metalness: 0.9,
+                    roughness: 0.1,
+                    emissive: 0x111122,
+                    emissiveIntensity: 0.5
+                });
+                const trainBody = new THREE.Mesh(bodyGeometry, bodyMaterial);
+                trainBody.castShadow = true;
+                train.add(trainBody);
+
+                // Windows with moving reflections
+                const windowGeometry = new THREE.BoxGeometry(2, 1.5, 0.2);
+                const windowMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0x88aaff,
+                    transparent: true,
+                    opacity: 0.7,
+                    metalness: 1,
+                    roughness: 0
+                });
+                
+                for (let i = -4; i <= 4; i += 2) {
+                    const window = new THREE.Mesh(windowGeometry, windowMaterial);
+                    window.position.set(0, 0.5, i);
+                    train.add(window);
+                }
+
+                // Headlights with glow
+                const headlightGeometry = new THREE.SphereGeometry(0.4, 16, 16);
+                const headlightMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0xff5500,
+                    emissive: 0xff5500,
+                    emissiveIntensity: 3
+                });
+                
+                const leftHeadlight = new THREE.Mesh(headlightGeometry, headlightMaterial);
+                leftHeadlight.position.set(-1, -0.5, 6);
+                train.add(leftHeadlight);
+                
+                const rightHeadlight = new THREE.Mesh(headlightGeometry, headlightMaterial);
+                rightHeadlight.position.set(1, -0.5, 6);
+                train.add(rightHeadlight);
+
+                // Taillights
+                const taillightMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0xff0000,
+                    emissive: 0xff0000,
+                    emissiveIntensity: 2
+                });
+                
+                const leftTaillight = new THREE.Mesh(headlightGeometry, taillightMaterial);
+                leftTaillight.position.set(-1, -0.5, -6);
+                train.add(leftTaillight);
+                
+                const rightTaillight = new THREE.Mesh(headlightGeometry, taillightMaterial);
+                rightTaillight.position.set(1, -0.5, -6);
+                train.add(rightTaillight);
+
+                // Exhaust particles
+                train.userData.particles = [];
+                
+                train.position.set(lane * 4, 1.75, -80);
+                train.userData = {
+                    lane: lane,
+                    speed: 0.4 + Math.random() * 0.3,
+                    type: 'train',
+                    wobble: Math.random() * 0.1,
+                    particleTimer: 0
+                };
+                
+                scene.add(train);
+                gameState.obstacles.push(train);
+                
+                return train;
+            }
+
+            // Create Premium Coins with Effects
+            function createPremiumCoin(lane) {
+                const coin = new THREE.Group();
+                
+                // Main coin
+                const coinGeometry = new THREE.CylinderGeometry(0.5, 0.5, 0.1, 32);
+                const coinMaterial = new THREE.MeshStandardMaterial({ 
+                    color: 0xffd700,
+                    metalness: 1,
+                    roughness: 0,
+                    emissive: 0xffaa00,
+                    emissiveIntensity: 0.8
+                });
+                const coinMesh = new THREE.Mesh(coinGeometry, coinMaterial);
+                coinMesh.rotation.x = Math.PI / 2;
+                coin.add(coinMesh);
+
+                // Inner ring
+                const innerGeometry = new THREE.RingGeometry(0.2, 0.3, 16);
+                const innerMaterial = new THREE.MeshBasicMaterial({ 
+                    color: 0xffffff,
+                    side: THREE.DoubleSide
+                });
+                const innerRing = new THREE.Mesh(innerGeometry, innerMaterial);
+                innerRing.rotation.x = Math.PI / 2;
+                coin.add(innerRing);
+
+                // Glow effect
+                const glowGeometry = new THREE.CylinderGeometry(0.6, 0.6, 0.02, 32);
+                const glowMaterial = new THREE.MeshBasicMaterial({
+                    color: 0xffaa00,
+                    transparent: true,
+                    opacity: 0.4
+                });
+                const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                glow.rotation.x = Math.PI / 2;
+                coin.add(glow);
+
+                coin.position.set(lane * 4, 1.2, -80);
+                coin.userData = {
+                    lane: lane,
+                    type: 'coin',
+                    value: 250,
+                    rotationSpeed: 0.1,
+                    floatSpeed: 2,
+                    floatOffset: Math.random() * Math.PI * 2
+                };
+                
+                scene.add(coin);
+                gameState.coinObjects.push(coin);
+                
+                return coin;
+            }
+
+            // Create Speed Boost Power-up
+            function createSpeedBoost(lane) {
+                const boost = new THREE.Group();
+                
+                // Core
+                const coreGeometry = new THREE.IcosahedronGeometry(0.4, 2);
+                const coreMaterial = new THREE.MeshStandardMaterial({
+                    color: 0xff00ff,
+                    emissive: 0xff00ff,
+                    emissiveIntensity: 2,
+                    transparent: true,
+                    opacity: 0.9
+                });
+                const core = new THREE.Mesh(coreGeometry, coreMaterial);
+                boost.add(core);
+
+                // Orbiting rings
+                for (let i = 0; i < 3; i++) {
+                    const ringGeometry = new THREE.TorusGeometry(0.6 + i * 0.2, 0.05, 8, 32);
+                    const ringMaterial = new THREE.MeshBasicMaterial({
+                        color: 0xff00ff,
+                        transparent: true,
+                        opacity: 0.6
+                    });
+                    const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+                    ring.rotation.x = Math.PI / 2;
+                    ring.userData.rotationSpeed = 0.02 * (i + 1);
+                    boost.add(ring);
+                }
+
+                boost.position.set(lane * 4, 1.5, -80);
+                boost.userData = {
+                    lane: lane,
+                    type: 'boost',
+                    duration: 3000,
+                    multiplier: 2.0
+                };
+                
+                scene.add(boost);
+                gameState.coinObjects.push(boost);
+                
+                return boost;
+            }
+
+            // Spawn System with Dynamic Difficulty
+            function spawnDynamicObject() {
+                const lanes = [-1, 0, 1];
+                const randomLane = lanes[Math.floor(Math.random() * lanes.length)];
+                const spawnType = Math.random();
+                
+                if (spawnType < 0.5) {
+                    // Train (50% chance)
+                    createDynamicTrain(randomLane);
+                } else if (spawnType < 0.8) {
+                    // Coin (30% chance)
+                    createPremiumCoin(randomLane);
+                } else {
+                    // Speed Boost (20% chance)
+                    createSpeedBoost(randomLane);
+                }
+                
+                // Adjust spawn rate based on speed
+                gameState.spawnInterval = Math.max(500, 2000 - gameState.currentSpeed * 5000);
+            }
+
+            // Particle System
+            function createParticles(position, color, count = 10) {
+                for (let i = 0; i < count; i++) {
+                    const geometry = new THREE.SphereGeometry(0.1, 8, 8);
+                    const material = new THREE.MeshBasicMaterial({ color: color });
+                    const particle = new THREE.Mesh(geometry, material);
+                    
+                    particle.position.copy(position);
+                    particle.userData.velocity = new THREE.Vector3(
+                        (Math.random() - 0.5) * 0.5,
+                        Math.random() * 0.5,
+                        (Math.random() - 0.5) * 0.5
+                    );
+                    particle.userData.life = 1.0;
+                    
+                    scene.add(particle);
+                    gameState.particleEffects.push(particle);
+                }
+            }
+
+            // Speed Lines Effect
+            function createSpeedLines() {
+                const linesContainer = document.getElementById('speed-lines');
+                linesContainer.innerHTML = '';
+                
+                for (let i = 0; i < 20; i++) {
+                    const line = document.createElement('div');
+                    line.className = 'speed-line';
+                    line.style.left = Math.random() * 100 + '%';
+                    line.style.animationDelay = Math.random() * 2 + 's';
+                    line.style.animationDuration = (0.5 + Math.random() * 0.5) / gameState.speedMultiplier + 's';
+                    linesContainer.appendChild(line);
+                }
+            }
+
+            // Update Speed Lines
+            function updateSpeedLines() {
+                const lines = document.querySelectorAll('.speed-line');
+                const opacity = Math.min(0.6, (gameState.speedMultiplier - 1) * 0.3);
+                
+                lines.forEach(line => {
+                    line.style.opacity = opacity;
+                });
+            }
+
+            // Enhanced Collision Detection
+            function checkEnhancedCollisions() {
+                const playerX = gameState.playerLane * 4;
+                const playerZ = player.position.z;
+                const playerY = player.position.y;
+                const playerRadius = 0.5;
+
+                // Check trains
+                gameState.obstacles.forEach((train, index) => {
+                    if (train.userData.type !== 'train') return;
+                    
+                    const trainZ = train.position.z;
+                    const trainX = train.userData.lane * 4;
+                    const trainRadius = 1.5;
+
+                    const distanceX = Math.abs(trainX - playerX);
+                    const distanceZ = Math.abs(trainZ - playerZ);
+                    
+                    if (distanceX < playerRadius + trainRadius && 
+                        distanceZ < 3 && 
+                        playerY < 2) {
+                        
+                        // Hit effect
+                        createParticles(player.position, 0xff0000, 20);
+                        gameState.cameraShake = 0.5;
+                        
+                        gameState.health--;
+                        updateHealthUI();
+                        
+                        // Reset combo
+                        gameState.combo = 1;
+                        gameState.streak = 0;
+                        updateCombo();
+                        
+                        if (gameState.health <= 0) {
+                            endGame();
+                        }
+                    }
+                });
+
+                // Check collectibles
+                gameState.coinObjects.forEach((collectible, index) => {
+                    const collectibleZ = collectible.position.z;
+                    const collectibleX = collectible.userData.lane * 4;
+
+                    const distanceX = Math.abs(collectibleX - playerX);
+                    const distanceZ = Math.abs(collectibleZ - playerZ);
+                    
+                    if (distanceX < 1 && distanceZ < 1 && Math.abs(playerY - 1.2) < 1.5) {
+                        
+                        if (collectible.userData.type === 'coin') {
+                            // Collect coin
+                            gameState.coins += collectible.userData.value * gameState.combo;
+                            gameState.score += collectible.userData.value * gameState.combo;
+                            gameState.collectedCoins++;
+                            gameState.streak++;
+                            
+                            // Particle effect
+                            createParticles(collectible.position, 0xffd700, 15);
+                            
+                            // Update combo
+                            if (gameState.streak % 5 === 0) {
+                                gameState.combo++;
+                                showNotification(`COMBO x${gameState.combo}!`);
+                                updateCombo();
+                            }
+                            
+                        } else if (collectible.userData.type === 'boost') {
+                            // Collect speed boost
+                            gameState.isBoosting = true;
+                            gameState.boostTimer = collectible.userData.duration;
+                            gameState.speedMultiplier = collectible.userData.multiplier;
+                            
+                            // Particle effect
+                            createParticles(collectible.position, 0xff00ff, 20);
+                            showNotification('SPEED BOOST!');
+                        }
+                        
+                        // Remove collectible
+                        scene.remove(collectible);
+                        gameState.coinObjects.splice(index, 1);
+                        
+                        updateUI();
+                    }
+                });
+            }
+
+            // UI Functions
+            function updateUI() {
+                document.getElementById('score').textContent = Math.floor(gameState.score).toString().padStart(6, '0');
+                document.getElementById('coins').textContent = gameState.coins;
+                document.getElementById('speed').textContent = gameState.speedMultiplier.toFixed(1) + 'x';
+                
+                // Update speed indicator
+                const indicator = document.getElementById('speed-indicator');
+                indicator.style.animationDuration = 1 / gameState.speedMultiplier + 's';
+            }
+
+            function updateHealthUI() {
+                const container = document.getElementById('health-container');
+                container.innerHTML = '';
+                
+                for (let i = 0; i < gameState.health; i++) {
+                    const heart = document.createElement('div');
+                    heart.className = `w-8 h-8 ${i < gameState.health ? 'bg-green-500' : 'bg-red-500'} rounded-full pulse`;
+                    container.appendChild(heart);
+                }
+            }
+
+            function updateCombo() {
+                const comboMeter = document.getElementById('combo-meter');
+                const comboText = document.getElementById('combo');
+                
+                if (gameState.combo > 1) {
+                    comboMeter.style.display = 'block';
+                    comboText.textContent = gameState.combo;
+                } else {
+                    comboMeter.style.display = 'none';
+                }
+            }
+
+            function showNotification(text) {
+                const notification = document.getElementById('notification');
+                const notificationText = document.getElementById('notification-text');
+                
+                notificationText.textContent = text;
+                notification.style.display = 'block';
+                
+                setTimeout(() => {
+                    notification.style.display = 'none';
+                }, 2000);
+            }
+
+            // Game Control Functions
+            function startGame() {
+                gameState.current = 'playing';
+                gameState.score = 0;
+                gameState.coins = 0;
+                gameState.health = 3;
+                gameState.baseSpeed = 0.25;
+                gameState.currentSpeed = 0.25;
+                gameState.speedMultiplier = 1.0;
+                gameState.playerLane = 0;
+                gameState.combo = 1;
+                gameState.streak = 0;
+                gameState.gameTime = 0;
+                gameState.difficulty = 1;
+                
+                // Clear all objects
+                gameState.obstacles.forEach(obj => scene.remove(obj));
+                gameState.coinObjects.forEach(obj => scene.remove(obj));
+                gameState.particleEffects.forEach(obj => scene.remove(obj));
+                
+                gameState.obstacles = [];
+                gameState.coinObjects = [];
+                gameState.particleEffects = [];
+                
+                // Reset player
+                player.position.set(0, 0, 0);
+                player.rotation.set(0, 0, 0);
+                
+                // Create speed lines
+                createSpeedLines();
+                
+                // Update UI
+                document.getElementById('menu').style.display = 'none';
+                document.getElementById('gameover').style.display = 'none';
+                document.getElementById('hud').style.display = 'block';
+                
+                if (window.innerWidth <= 768) {
+                    document.getElementById('mobile-controls').style.display = 'flex';
+                }
+                
+                updateUI();
+                updateHealthUI();
+                updateCombo();
+                
+                // Start music
+                playBackgroundMusic();
+            }
+
+            function endGame() {
+                gameState.current = 'gameover';
+                
+                // Update final scores
+                document.getElementById('final-score').textContent = Math.floor(gameState.score);
+                document.getElementById('final-coins').textContent = gameState.coins;
+                document.getElementById('final-combo').textContent = 'x' + gameState.combo;
+                document.getElementById('final-speed').textContent = gameState.speedMultiplier.toFixed(1) + 'x';
+                
+                // Show game over screen
+                document.getElementById('hud').style.display = 'none';
+                document.getElementById('mobile-controls').style.display = 'none';
+                document.getElementById('gameover').style.display = 'flex';
+                
+                // Stop music
+                stopBackgroundMusic();
+            }
+
+            // Background Music
+            function playBackgroundMusic() {
+                // In a real game, you would load and play audio here
+                console.log('Playing intense background music');
+            }
+
+            function stopBackgroundMusic() {
+                console.log('Stopping music');
+            }
+
+            // Enhanced Controls
+            const keys = {
+                ArrowLeft: false,
+                ArrowRight: false,
+                ArrowUp: false,
+                ' ': false,
+                Shift: false,
+                a: false,
+                d: false,
+                w: false
+            };
+
+            document.addEventListener('keydown', (e) => {
+                if (gameState.current !== 'playing') return;
+                
+                switch(e.key.toLowerCase()) {
+                    case 'arrowleft':
+                    case 'a':
+                        keys.ArrowLeft = true;
+                        break;
+                    case 'arrowright':
+                    case 'd':
+                        keys.ArrowRight = true;
+                        break;
+                    case 'arrowup':
+                    case 'w':
+                    case ' ':
+                        if (!gameState.isJumping) {
+                            gameState.isJumping = true;
+                            gameState.jumpVelocity = 0.2;
+                        }
+                        break;
+                    case 'shift':
+                        gameState.isBoosting = true;
+                        gameState.boostTimer = 2000;
+                        gameState.speedMultiplier = 1.5;
+                        break;
+                }
+                e.preventDefault();
+            });
+
+            document.addEventListener('keyup', (e) => {
+                switch(e.key.toLowerCase()) {
+                    case 'arrowleft':
+                    case 'a':
+                        keys.ArrowLeft = false;
+                        break;
+                    case 'arrowright':
+                    case 'd':
+                        keys.ArrowRight = false;
+                        break;
+                    case 'shift':
+                        gameState.isBoosting = false;
+                        gameState.speedMultiplier = 1.0;
+                        break;
+                }
+            });
+
+            // Mobile Controls
+            document.getElementById('start-btn').addEventListener('click', startGame);
+            document.getElementById('retry-btn').addEventListener('click', startGame);
+            document.getElementById('menu-btn').addEventListener('click', () => {
+                gameState.current = 'menu';
+                document.getElementById('gameover').style.display = 'none';
+                document.getElementById('menu').style.display = 'flex';
+            });
+
+            // Mobile control setup
+            const mobileControls = {
+                left: false,
+                right: false,
+                jump: false,
+                boost: false
+            };
+
+            document.getElementById('left-btn')?.addEventListener('touchstart', () => mobileControls.left = true);
+            document.getElementById('left-btn')?.addEventListener('touchend', () => mobileControls.left = false);
+            
+            document.getElementById('right-btn')?.addEventListener('touchstart', () => mobileControls.right = true);
+            document.getElementById('right-btn')?.addEventListener('touchend', () => mobileControls.right = false);
+            
+            document.getElementById('jump-btn')?.addEventListener('touchstart', () => {
+                if (!gameState.isJumping) {
+                    gameState.isJumping = true;
+                    gameState.jumpVelocity = 0.2;
+                }
+            });
+            
+            document.getElementById('boost-btn')?.addEventListener('touchstart', () => {
+                gameState.isBoosting = true;
+                gameState.boostTimer = 2000;
+                gameState.speedMultiplier = 1.5;
+            });
+            document.getElementById('boost-btn')?.addEventListener('touchend', () => {
+                gameState.isBoosting = false;
+                gameState.speedMultiplier = 1.0;
+            });
+
+            // Enhanced Game Loop
+            let lastSpawnTime = 0;
+            let lastTime = 0;
+            const clock = new THREE.Clock();
+
+            function animate(currentTime) {
+                requestAnimationFrame(animate);
+                
+                const delta = clock.getDelta();
+                const elapsed = clock.getElapsedTime();
+                
+                if (gameState.current === 'playing') {
+                    gameState.gameTime += delta;
+                    
+                    // Dynamic difficulty
+                    gameState.difficulty = 1 + Math.floor(gameState.gameTime / 30);
+                    gameState.baseSpeed = 0.25 + (gameState.difficulty * 0.05);
+                    gameState.currentSpeed = gameState.baseSpeed * gameState.speedMultiplier;
+                    
+                    // Update score
+                    gameState.score += delta * 100 * gameState.speedMultiplier * gameState.combo;
+                    
+                    // Handle controls (keyboard + mobile)
+                    if (keys.ArrowLeft || mobileControls.left) {
+                        gameState.playerLane = Math.max(-1, gameState.playerLane - delta * 3);
+                    }
+                    if (keys.ArrowRight || mobileControls.right) {
+                        gameState.playerLane = Math.min(1, gameState.playerLane + delta * 3);
+                    }
+                    
+                    // Smooth lane transition with overshoot effect
+                    const targetX = gameState.playerLane * 4;
+                    player.position.x += (targetX - player.position.x) * 0.3;
+                    
+                    // Enhanced jump with gravity
+                    if (gameState.isJumping) {
+                        player.position.y += gameState.jumpVelocity;
+                        gameState.jumpVelocity -= delta * 0.8;
+                        
+                        // Animate legs during jump
+                        const jumpAngle = Math.sin(elapsed * 15) * 0.5;
+                        player.children[1].rotation.x = jumpAngle;
+                        player.children[2].rotation.x = jumpAngle + Math.PI;
+                        
+                        if (player.position.y <= 0) {
+                            player.position.y = 0;
+                            gameState.isJumping = false;
+                            gameState.jumpVelocity = 0;
+                            
+                            // Landing effect
+                            createParticles(player.position, 0xffffff, 5);
+                        }
+                    } else {
+                        // Running animation
+                        const runSpeed = elapsed * 15 * gameState.speedMultiplier;
+                        player.children[1].rotation.x = Math.sin(runSpeed) * 0.5;
+                        player.children[2].rotation.x = Math.sin(runSpeed + Math.PI) * 0.5;
+                        player.children[3].rotation.x = Math.sin(runSpeed) * 0.3;
+                        player.children[4].rotation.x = Math.sin(runSpeed + Math.PI) * 0.3;
+                        
+                        // Body bounce
+                        player.children[0].position.y = 1.2 + Math.sin(runSpeed * 2) * 0.05;
+                    }
+                    
+                    // Update camera with dynamic movement
+                    const cameraOffset = new THREE.Vector3(
+                        player.position.x * 0.3,
+                        4 + Math.sin(elapsed * 2) * 0.1,
+                        8 - gameState.speedMultiplier * 2
+                    );
+                    
+                    // Camera shake effect
+                    if (gameState.cameraShake > 0) {
+                        cameraOffset.x += (Math.random() - 0.5) * gameState.cameraShake;
+                        cameraOffset.y += (Math.random() - 0.5) * gameState.cameraShake;
+                        gameState.cameraShake *= 0.9;
+                    }
+                    
+                    camera.position.lerp(cameraOffset, delta * 10);
+                    camera.lookAt(player.position.x, 1.5, 0);
+                    
+                    // Spawn objects with dynamic timing
+                    if (currentTime - lastSpawnTime > gameState.spawnInterval) {
+                        spawnDynamicObject();
+                        lastSpawnTime = currentTime;
+                    }
+                    
+                    // Move and animate objects
+                    const moveSpeed = gameState.currentSpeed * 3;
+                    
+                    // Trains
+                    gameState.obstacles.forEach((train, index) => {
+                        train.position.z += moveSpeed;
+                        
+                        // Wobble effect
+                        train.position.x += Math.sin(elapsed * 3 + train.userData.wobble) * 0.05;
+                        
+                        // Exhaust particles
+                        train.userData.particleTimer += delta;
+                        if (train.userData.particleTimer > 0.1) {
+                            createParticles(
+                                new THREE.Vector3(train.position.x, train.position.y - 1, train.position.z + 6),
+                                0xff5500,
+                                3
+                            );
+                            train.userData.particleTimer = 0;
+                        }
+                        
+                        if (train.position.z > 10) {
+                            scene.remove(train);
+                            gameState.obstacles.splice(index, 1);
+                        }
+                    });
+                    
+                    // Collectibles
+                    gameState.coinObjects.forEach((collectible, index) => {
+                        collectible.position.z += moveSpeed;
+                        
+                        // Animation
+                        if (collectible.userData.type === 'coin') {
+                            collectible.rotation.y += collectible.userData.rotationSpeed * gameState.speedMultiplier;
+                            collectible.position.y = 1.2 + Math.sin(elapsed * collectible.userData.floatSpeed + collectible.userData.floatOffset) * 0.3;
+                        } else if (collectible.userData.type === 'boost') {
+                            collectible.rotation.y += 0.05 * gameState.speedMultiplier;
+                            collectible.children.forEach((child, i) => {
+                                if (child.geometry.type === 'TorusGeometry') {
+                                    child.rotation.y += child.userData.rotationSpeed * gameState.speedMultiplier;
+                                }
+                            });
+                        }
+                        
+                        if (collectible.position.z > 10) {
+                            scene.remove(collectible);
+                            gameState.coinObjects.splice(index, 1);
+                        }
+                    });
+                    
+                    // Update particles
+                    gameState.particleEffects.forEach((particle, index) => {
+                        particle.position.add(particle.userData.velocity);
+                        particle.userData.life -= delta;
+                        particle.material.opacity = particle.userData.life;
+                        
+                        if (particle.userData.life <= 0) {
+                            scene.remove(particle);
+                            gameState.particleEffects.splice(index, 1);
+                        }
+                    });
+                    
+                    // Update speed boost
+                    if (gameState.isBoosting) {
+                        gameState.boostTimer -= delta * 1000;
+                        if (gameState.boostTimer <= 0) {
+                            gameState.isBoosting = false;
+                            gameState.speedMultiplier = 1.0;
+                            showNotification('Boost ended!');
+                        }
+                    }
+                    
+                    // Update combo timer
+                    if (gameState.streak > 0) {
+                        gameState.comboTime += delta;
+                        if (gameState.comboTime > 3) {
+                            gameState.streak = 0;
+                            gameState.combo = 1;
+                            updateCombo();
+                        }
+                    }
+                    
+                    // Update speed lines
+                    updateSpeedLines();
+                    
+                    // Check collisions
+                    checkEnhancedCollisions();
+                    
+                    // Update UI
+                    updateUI();
+                }
+                
+                // Animate tunnel lights
+                tunnelLights.forEach((light, i) => {
+                    light.position.z -= gameState.currentSpeed * 20;
+                    if (light.position.z > 50) {
+                        light.position.z -= 400;
+                    }
+                    
+                    // Pulse effect
+                    light.intensity = 2 + Math.sin(elapsed * 2 + i) * 1;
+                });
+                
+                // Move track lines
+                linesGroup.position.z -= gameState.currentSpeed * 20;
+                if (linesGroup.position.z > 50) {
+                    linesGroup.position.z -= 100;
+                }
+                
+                renderer.render(scene, camera);
+            }
+
+            // Handle window resize
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // Start the game
+            animate();
+            
+            // Initial setup
+            updateHealthUI();
+            console.log('SUBWAY RUSH PRO loaded successfully!');
+            console.log('Features: Dynamic speed, combo system, particle effects, professional animations');
+        });
+    </script>
+</body>
+</html>
